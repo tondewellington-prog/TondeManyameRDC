@@ -1178,7 +1178,7 @@ async function sendClientEmail(appraisalData) {
     }
 
     try {
-        var response = await fetch('https://ocojsigqagaehlebubdw.supabase.co/functions/v1/send-client-appraisal', {
+        var response = await fetch('https://ocojsigqagaehlebubdw.supabase.co/functions/v1/notify-client', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
