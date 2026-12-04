@@ -122,23 +122,9 @@ var appraisalState = {
     planner_signature: null
 };
 
-var canvases = {
-    inspector: null,
-    tech: null,
-    planner: null
-};
-
-var ctxs = {
-    inspector: null,
-    tech: null,
-    planner: null
-};
-
-var drawing = {
-    inspector: false,
-    tech: false,
-    planner: false
-};
+var canvases = { inspector: null, tech: null, planner: null };
+var ctxs = { inspector: null, tech: null, planner: null };
+var drawing = { inspector: false, tech: false, planner: false };
 
 // ============================================
 // SUPABASE INITIALIZATION
@@ -157,7 +143,7 @@ function initSupabase() {
 }
 
 // ============================================
-// STAFF FUNCTIONS - Fetch using UUID (id column)
+// STAFF FUNCTIONS
 // ============================================
 async function fetchUserRoleAndName(userId) {
     if (!userId) {
@@ -210,10 +196,6 @@ function getRoleBadgeClass(role) {
 }
 
 async function checkStaffLogin() {
-    console.log('checkStaffLogin called');
-    console.log('currentStaffUser:', currentStaffUser);
-    console.log('currentStaffUserId:', currentStaffUserId);
-    
     if (!currentStaffUser || !currentStaffName || !currentStaffUserId) {
         var infoSection = document.getElementById('staffInfoSection');
         if (infoSection) {
@@ -233,7 +215,6 @@ async function checkStaffLogin() {
 
     try {
         var profile = await fetchUserRoleAndName(currentStaffUserId);
-        console.log('Profile fetched:', profile);
         currentStaffRole = profile.role || 'building_inspector';
         if (profile.name) {
             currentStaffName = profile.name;
@@ -253,11 +234,6 @@ async function checkStaffLogin() {
         badge.textContent = getStaffRoleDisplay(currentStaffRole);
         badge.className = 'role-badge ' + getRoleBadgeClass(currentStaffRole);
     }
-
-    console.log('Role loaded from database:', currentStaffRole);
-    console.log('User ID:', currentStaffUserId);
-    console.log('User:', currentStaffName);
-
     return true;
 }
 
@@ -281,7 +257,7 @@ function handleFileSelect(event, displayId) {
 }
 
 // ============================================
-// START APPRAISAL - UPDATED WITH ALL FILES
+// START APPRAISAL
 // ============================================
 async function startAppraisal() {
     var ownerName = document.getElementById('ownerName').value.trim();
@@ -292,21 +268,19 @@ async function startAppraisal() {
     var sex = document.getElementById('sex').value.trim();
     var receiptNumber = document.getElementById('receiptNumber').value.trim();
     
-    // Get all file inputs
     var planFileInput = document.getElementById('planFileInput');
     var leaseFileInput = document.getElementById('leaseFileInput');
     var architectureCertInput = document.getElementById('architectureCertInput');
     var receiptArchInput = document.getElementById('receiptArchInput');
     var healthFormInput = document.getElementById('healthFormInput');
 
-    // Validate customer details
     if (!ownerName || !zone || !location || !standNumber) {
         showError('Please fill in all customer details.');
         return;
     }
 
     if (!contact) {
-        showError('Please provide a contact number or email.');
+        showError('Please provide a client email.');
         return;
     }
 
@@ -320,40 +294,13 @@ async function startAppraisal() {
         return;
     }
 
-    // Validate all files are selected
-    if (!planFileInput.files || planFileInput.files.length === 0) {
-        showError('Please upload the building plan (PDF).');
-        return;
-    }
+    if (!planFileInput.files || planFileInput.files.length === 0) { showError('Please upload the building plan (PDF).'); return; }
+    if (!leaseFileInput.files || leaseFileInput.files.length === 0) { showError('Please upload the lease agreement (PDF).'); return; }
+    if (!architectureCertInput.files || architectureCertInput.files.length === 0) { showError('Please upload the architecture certificate (PDF).'); return; }
+    if (!receiptArchInput.files || receiptArchInput.files.length === 0) { showError('Please upload the receipt architecture (PDF).'); return; }
+    if (!healthFormInput.files || healthFormInput.files.length === 0) { showError('Please upload the health form (PDF).'); return; }
 
-    if (!leaseFileInput.files || leaseFileInput.files.length === 0) {
-        showError('Please upload the lease agreement (PDF).');
-        return;
-    }
-
-    if (!architectureCertInput.files || architectureCertInput.files.length === 0) {
-        showError('Please upload the architecture certificate (PDF).');
-        return;
-    }
-
-    if (!receiptArchInput.files || receiptArchInput.files.length === 0) {
-        showError('Please upload the receipt architecture (PDF).');
-        return;
-    }
-
-    if (!healthFormInput.files || healthFormInput.files.length === 0) {
-        showError('Please upload the health form (PDF).');
-        return;
-    }
-
-    // Validate all files are PDF
-    var files = [
-        planFileInput.files[0],
-        leaseFileInput.files[0],
-        architectureCertInput.files[0],
-        receiptArchInput.files[0],
-        healthFormInput.files[0]
-    ];
+    var files = [planFileInput.files[0], leaseFileInput.files[0], architectureCertInput.files[0], receiptArchInput.files[0], healthFormInput.files[0]];
 
     for (var i = 0; i < files.length; i++) {
         if (files[i].type !== 'application/pdf') {
@@ -363,10 +310,7 @@ async function startAppraisal() {
     }
 
     initSupabase();
-    if (!supabaseClient) {
-        showError('Database connection error. Please refresh.');
-        return;
-    }
+    if (!supabaseClient) { showError('Database connection error. Please refresh.'); return; }
 
     hideError();
     showLoading('Uploading files and creating appraisal...');
@@ -374,59 +318,37 @@ async function startAppraisal() {
     try {
         var appraisalNumber = 'APR-' + Date.now() + '-' + Math.floor(Math.random() * 900 + 100);
         
-        // Upload all files
         var planFile = planFileInput.files[0];
         var leaseFile = leaseFileInput.files[0];
         var archCertFile = architectureCertInput.files[0];
         var receiptArchFile = receiptArchInput.files[0];
         var healthFormFile = healthFormInput.files[0];
 
-        // Upload Building Plan
         var planPath = 'plan_appraisals/' + appraisalNumber + '_plan_' + planFile.name;
-        var { data: planUpload, error: planError } = await supabaseClient
-            .storage
-            .from('plan-uploads')
-            .upload(planPath, planFile, { cacheControl: '3600', upsert: false });
+        var { data: planUpload, error: planError } = await supabaseClient.storage.from('plan-uploads').upload(planPath, planFile, { cacheControl: '3600', upsert: false });
         if (planError) throw planError;
         var { data: planUrlData } = supabaseClient.storage.from('plan-uploads').getPublicUrl(planPath);
 
-        // Upload Lease Agreement
         var leasePath = 'plan_appraisals/' + appraisalNumber + '_lease_' + leaseFile.name;
-        var { data: leaseUpload, error: leaseError } = await supabaseClient
-            .storage
-            .from('plan-uploads')
-            .upload(leasePath, leaseFile, { cacheControl: '3600', upsert: false });
+        var { data: leaseUpload, error: leaseError } = await supabaseClient.storage.from('plan-uploads').upload(leasePath, leaseFile, { cacheControl: '3600', upsert: false });
         if (leaseError) throw leaseError;
         var { data: leaseUrlData } = supabaseClient.storage.from('plan-uploads').getPublicUrl(leasePath);
 
-        // Upload Architecture Certificate
         var archCertPath = 'plan_appraisals/' + appraisalNumber + '_archcert_' + archCertFile.name;
-        var { data: archCertUpload, error: archCertError } = await supabaseClient
-            .storage
-            .from('plan-uploads')
-            .upload(archCertPath, archCertFile, { cacheControl: '3600', upsert: false });
+        var { data: archCertUpload, error: archCertError } = await supabaseClient.storage.from('plan-uploads').upload(archCertPath, archCertFile, { cacheControl: '3600', upsert: false });
         if (archCertError) throw archCertError;
         var { data: archCertUrlData } = supabaseClient.storage.from('plan-uploads').getPublicUrl(archCertPath);
 
-        // Upload Receipt Architecture
         var receiptArchPath = 'plan_appraisals/' + appraisalNumber + '_receiptarch_' + receiptArchFile.name;
-        var { data: receiptArchUpload, error: receiptArchError } = await supabaseClient
-            .storage
-            .from('plan-uploads')
-            .upload(receiptArchPath, receiptArchFile, { cacheControl: '3600', upsert: false });
+        var { data: receiptArchUpload, error: receiptArchError } = await supabaseClient.storage.from('plan-uploads').upload(receiptArchPath, receiptArchFile, { cacheControl: '3600', upsert: false });
         if (receiptArchError) throw receiptArchError;
         var { data: receiptArchUrlData } = supabaseClient.storage.from('plan-uploads').getPublicUrl(receiptArchPath);
 
-        // Upload Health Form
         var healthFormPath = 'plan_appraisals/' + appraisalNumber + '_health_' + healthFormFile.name;
-        var { data: healthFormUpload, error: healthFormError } = await supabaseClient
-            .storage
-            .from('plan-uploads')
-            .upload(healthFormPath, healthFormFile, { cacheControl: '3600', upsert: false });
+        var { data: healthFormUpload, error: healthFormError } = await supabaseClient.storage.from('plan-uploads').upload(healthFormPath, healthFormFile, { cacheControl: '3600', upsert: false });
         if (healthFormError) throw healthFormError;
         var { data: healthFormUrlData } = supabaseClient.storage.from('plan-uploads').getPublicUrl(healthFormPath);
 
-        // Save to database
         var { data: appraisalData, error: insertError } = await supabaseClient
             .from('plan_appraisals')
             .insert([{
@@ -464,7 +386,6 @@ async function startAppraisal() {
         document.getElementById('stepDetails').classList.add('hidden');
         document.getElementById('stepAppraisal').classList.remove('hidden');
 
-        // Display customer details
         document.getElementById('displayOwnerName').textContent = ownerName;
         document.getElementById('displayZone').textContent = zone;
         document.getElementById('displayLocation').textContent = location;
@@ -473,7 +394,6 @@ async function startAppraisal() {
         document.getElementById('displaySex').textContent = sex;
         document.getElementById('displayReceiptNumber').textContent = receiptNumber;
         
-        // Display file names
         document.getElementById('displayPlanFile').textContent = planFile.name;
         document.getElementById('displayLeaseFile').textContent = leaseFile.name;
         document.getElementById('displayArchCertFile').textContent = archCertFile.name;
@@ -506,9 +426,7 @@ function renderAppraisalTable() {
     questions.forEach(function(section) {
         var headerRow = document.createElement('tr');
         headerRow.className = 'section-header';
-        headerRow.innerHTML = `
-            <td colspan="5"><strong>${section.section}. ${section.sectionLabel}</strong></td>
-        `;
+        headerRow.innerHTML = `<td colspan="5"><strong>${section.section}. ${section.sectionLabel}</strong></td>`;
         tbody.appendChild(headerRow);
 
         section.items.forEach(function(item) {
@@ -520,9 +438,7 @@ function renderAppraisalTable() {
 
             var qCell = document.createElement('td');
             qCell.textContent = item.text;
-            if (item.id.includes('.')) {
-                qCell.style.paddingLeft = '30px';
-            }
+            if (item.id.includes('.')) { qCell.style.paddingLeft = '30px'; }
             row.appendChild(qCell);
 
             var inspectorCell = document.createElement('td');
@@ -543,6 +459,9 @@ function renderAppraisalTable() {
 
     addSignatureRows(tbody);
     bindYesNoEvents();
+    
+    // CHECK FOR ISSUES TO UPDATE BUTTON TEXT
+    checkForIssues();
 }
 
 function generateColumnHTML(itemId, columnRole, currentRole) {
@@ -564,24 +483,10 @@ function generateColumnHTML(itemId, columnRole, currentRole) {
     html += '<div style="display:flex;gap:5px;justify-content:center;">';
 
     if (canEdit) {
-        html += `<button class="yn-btn yes-btn ${value === 'yes' ? 'active-yes' : ''}" 
-                        data-item="${itemId}" 
-                        data-column="${columnRole}" 
-                        data-value="yes"
-                        style="padding:3px 12px; border:1px solid #ddd; border-radius:4px; cursor:pointer; font-size:11px; background:${value === 'yes' ? '#28a745' : 'white'}; color:${value === 'yes' ? 'white' : '#333'};">
-                    Yes
-                 </button>`;
-        html += `<button class="yn-btn no-btn ${value === 'no' ? 'active-no' : ''}" 
-                        data-item="${itemId}" 
-                        data-column="${columnRole}" 
-                        data-value="no"
-                        style="padding:3px 12px; border:1px solid #ddd; border-radius:4px; cursor:pointer; font-size:11px; background:${value === 'no' ? '#dc3545' : 'white'}; color:${value === 'no' ? 'white' : '#333'};">
-                    No
-                 </button>`;
+        html += `<button class="yn-btn yes-btn ${value === 'yes' ? 'active-yes' : ''}" data-item="${itemId}" data-column="${columnRole}" data-value="yes" style="padding:3px 12px; border:1px solid #ddd; border-radius:4px; cursor:pointer; font-size:11px; background:${value === 'yes' ? '#28a745' : 'white'}; color:${value === 'yes' ? 'white' : '#333'};">Yes</button>`;
+        html += `<button class="yn-btn no-btn ${value === 'no' ? 'active-no' : ''}" data-item="${itemId}" data-column="${columnRole}" data-value="no" style="padding:3px 12px; border:1px solid #ddd; border-radius:4px; cursor:pointer; font-size:11px; background:${value === 'no' ? '#dc3545' : 'white'}; color:${value === 'no' ? 'white' : '#333'};">No</button>`;
     } else {
-        html += `<span style="font-size:11px;color:#666;padding:3px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;">
-                    ${value === 'yes' ? 'Yes' : value === 'no' ? 'No' : '---'}
-                </span>`;
+        html += `<span style="font-size:11px;color:#666;padding:3px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;">${value === 'yes' ? 'Yes' : value === 'no' ? 'No' : '---'}</span>`;
     }
 
     html += '</div>';
@@ -591,11 +496,7 @@ function generateColumnHTML(itemId, columnRole, currentRole) {
         html += `<div class="comment-small" style="margin-top:4px;border-top:1px solid #eee;padding-top:4px;">`;
         html += `<span style="font-size:6pt;color:#999;">Comment ${displayValue}:</span>`;
         if (canEdit) {
-            html += `<textarea class="comment-textarea" 
-                                data-item="${itemId}" 
-                                data-column="${columnRole}"
-                                placeholder="Reason for No..." 
-                                style="font-size:7pt; padding:2px 4px; min-height:20px; border:none; background:transparent; width:100%; resize:none;">${comment}</textarea>`;
+            html += `<textarea class="comment-textarea" data-item="${itemId}" data-column="${columnRole}" placeholder="Reason for No..." style="font-size:7pt; padding:2px 4px; min-height:20px; border:none; background:transparent; width:100%; resize:none;">${comment}</textarea>`;
         } else {
             html += `<div style="font-size:6pt;color:#555;word-wrap:break-word;">${comment || '---'}</div>`;
         }
@@ -845,7 +746,7 @@ function updateSignatureStatus(id) {
 }
 
 // ============================================
-// POPULATE CONSIDERATION SCHEDULE - FIXED: ONLY USES CLIENT CONTACT
+// POPULATE CONSIDERATION SCHEDULE
 // ============================================
 async function populateConsiderationSchedule(appraisalId, appraisalData) {
     try {
@@ -854,7 +755,6 @@ async function populateConsiderationSchedule(appraisalId, appraisalData) {
             return null;
         }
 
-        // Check if already exists
         var { data: existing, error: checkError } = await supabaseClient
             .from('consideration_schedule')
             .select('id')
@@ -866,48 +766,23 @@ async function populateConsiderationSchedule(appraisalId, appraisalData) {
             return existing;
         }
 
-        // Generate reference number (format: CS-YYYY-MM-XXXXX)
         var now = new Date();
         var year = now.getFullYear();
         var month = String(now.getMonth() + 1).padStart(2, '0');
         var randomNum = String(Math.floor(Math.random() * 10000)).padStart(5, '0');
         var referenceNumber = 'CS-' + year + '-' + month + '-' + randomNum;
-
-        // ============================================
-        // FIX: ONLY use the client's contact from the appraisal
-        // DO NOT fall back to created_by_email
-        // ============================================
         
-        // Contact - ONLY from the appraisal form
         var clientContact = appraisalData.contact || 'N/A';
-        
-        console.log('Client Contact from appraisal:', clientContact);
-        console.log('DO NOT use created_by_email:', appraisalData.created_by_email);
-
-        // Sex - from the appraisal form
         var clientSex = 'N/A';
         if (appraisalData.sex && appraisalData.sex !== '' && appraisalData.sex !== 'N/A' && appraisalData.sex !== 'null') {
             clientSex = appraisalData.sex;
         }
 
-        // Receipt Number - from the appraisal form
         var clientReceipt = 'N/A';
         if (appraisalData.receipt_number && appraisalData.receipt_number !== '' && appraisalData.receipt_number !== 'N/A' && appraisalData.receipt_number !== 'null') {
             clientReceipt = appraisalData.receipt_number;
         }
 
-        console.log('Appraisal Data for Schedule:', {
-            id: appraisalData.id,
-            owner_name: appraisalData.owner_name,
-            client_contact: appraisalData.contact,
-            client_sex: appraisalData.sex,
-            client_receipt: appraisalData.receipt_number,
-            final_contact_used: clientContact,
-            final_sex_used: clientSex,
-            final_receipt_used: clientReceipt
-        });
-
-        // Prepare data for consideration_schedule
         var scheduleData = {
             appraisal_id: appraisalId,
             reference_number: referenceNumber,
@@ -917,14 +792,11 @@ async function populateConsiderationSchedule(appraisalId, appraisalData) {
             date_of_approval: now.toISOString().split('T')[0],
             remarks: 'Approved - Ready for stamp',
             status: 'pending',
-            contact: clientContact,  // ONLY the client's contact
+            contact: clientContact,
             sex: clientSex,
             payments: clientReceipt
         };
 
-        console.log('Schedule Data being saved (contact from client only):', scheduleData);
-
-        // Insert into consideration_schedule
         var { data, error } = await supabaseClient
             .from('consideration_schedule')
             .insert([scheduleData])
@@ -935,13 +807,55 @@ async function populateConsiderationSchedule(appraisalId, appraisalData) {
             throw error;
         }
 
-        console.log('Consideration schedule populated successfully with client contact:', clientContact);
         return data ? data[0] : null;
 
     } catch (error) {
         console.error('Error in populateConsiderationSchedule:', error);
         throw error;
     }
+}
+
+// ============================================
+// CHECK FOR ISSUES
+// ============================================
+function checkForIssues() {
+    var hasIssues = false;
+    
+    // Loop through all answers to see if any are "No"
+    for (var key in appraisalState.answers) {
+        if (appraisalState.answers[key] === 'no') {
+            hasIssues = true;
+            break;
+        }
+    }
+    
+    // Loop through all comments to see if any exist
+    if (!hasIssues) {
+        for (var cKey in appraisalState.comments) {
+            if (appraisalState.comments[cKey] && appraisalState.comments[cKey].trim() !== '') {
+                hasIssues = true;
+                break;
+            }
+        }
+    }
+
+    // Update the button text dynamically if the user is a District Planner
+    if (currentStaffRole === 'district_planner') {
+        var btn = document.getElementById('btnPlanner');
+        if (btn) {
+            if (hasIssues) {
+                btn.textContent = 'Send Results to Client (Issues Found)';
+                btn.style.background = '#ffc107'; // Yellow
+                btn.style.color = '#333';
+            } else {
+                btn.textContent = 'Final Approval (District Planner)';
+                btn.style.background = '#28a745'; // Green
+                btn.style.color = 'white';
+            }
+        }
+    }
+
+    return hasIssues;
 }
 
 // ============================================
@@ -1017,9 +931,12 @@ async function submitPlannerApproval() {
         return;
     }
 
+    var hasIssues = checkForIssues();
     var sig = getSignatureDataURL('planner');
-    if (!sig) {
-        showError('Please provide your signature.');
+    
+    // Require signature ONLY if it's a clean approval
+    if (!hasIssues && !sig) {
+        showError('Please provide your signature for final approval.');
         return;
     }
 
@@ -1030,22 +947,26 @@ async function submitPlannerApproval() {
     }
 
     try {
-        showLoading('Processing final approval...');
+        showLoading(hasIssues ? 'Sending results to client...' : 'Processing final approval...');
 
-        appraisalState.planner_signed = true;
+        appraisalState.planner_signed = hasIssues ? false : true; 
         appraisalState.planner_signature = sig;
-        appraisalState.ceo_approved = true;
-        appraisalState.hod_approved = true;
-        appraisalState.status = 'approved';
+        
+        if (!hasIssues) {
+            appraisalState.ceo_approved = true;
+            appraisalState.hod_approved = true;
+            appraisalState.status = 'approved';
+        } else {
+            appraisalState.status = 'returned_to_client';
+        }
 
         await saveAppraisalState();
         
         updateSignatureStatus('planner');
-        document.getElementById('plannerSignedCell').innerHTML = 'Signed';
-        document.getElementById('finalApprovedCell').innerHTML = 'APPROVED';
-        document.getElementById('plannerStatus').innerHTML = 'Approved';
+        document.getElementById('plannerSignedCell').innerHTML = hasIssues ? 'N/A' : 'Signed';
+        document.getElementById('finalApprovedCell').innerHTML = hasIssues ? 'ISSUES FOUND' : 'APPROVED';
+        document.getElementById('plannerStatus').innerHTML = hasIssues ? 'Sent to Client' : 'Approved';
 
-        // Get appraisal data
         var { data: appraisalData, error: fetchError } = await supabaseClient
             .from('plan_appraisals')
             .select('*')
@@ -1054,21 +975,23 @@ async function submitPlannerApproval() {
 
         if (fetchError) throw fetchError;
 
-        // POPULATE CONSIDERATION SCHEDULE - Auto-populate with contact, sex, receipt
-        var scheduleEntry = await populateConsiderationSchedule(appraisalId, appraisalData);
-
-        if (scheduleEntry) {
-            showSuccess('Final approval complete! Added to Consideration Schedule 261.');
+        if (!hasIssues) {
+            // SUCCESS PATH: Add to schedule
+            var scheduleEntry = await populateConsiderationSchedule(appraisalId, appraisalData);
+            if (scheduleEntry) {
+                showSuccess('Final approval complete! Added to Consideration Schedule 261.');
+            } else {
+                showSuccess('Final approval complete!');
+            }
+            document.getElementById('downloadPdfBtn').style.display = 'inline-block';
         } else {
-            showSuccess('Final approval complete!');
+            // ISSUES PATH: Do not add to schedule
+            showSuccess('Issues found. Results have been emailed to the client.');
         }
 
-        document.getElementById('downloadPdfBtn').style.display = 'inline-block';
-        
-        // NEW: Trigger the client email
+        // Send the email in BOTH scenarios
         sendClientEmail(appraisalData);
-
-        sendApprovalEmails('final');
+        sendApprovalEmails(hasIssues ? 'issues' : 'final');
 
     } catch (error) {
         console.error('Error in DP approval:', error);
@@ -1250,7 +1173,7 @@ function showLoading(msg) {
 function hideLoading() {}
 
 // ============================================
-// LOAD EXISTING APPRAISAL - UPDATED WITH ALL FILES
+// LOAD EXISTING APPRAISAL
 // ============================================
 function checkForTracking() {
     var urlParams = new URLSearchParams(window.location.search);
@@ -1286,7 +1209,6 @@ async function loadAppraisalForTracking(id) {
         document.getElementById('stepDetails').classList.add('hidden');
         document.getElementById('stepAppraisal').classList.remove('hidden');
 
-        // Display customer details
         document.getElementById('displayOwnerName').textContent = appraisal.owner_name;
         document.getElementById('displayZone').textContent = appraisal.zone || '-';
         document.getElementById('displayLocation').textContent = appraisal.location || '-';
@@ -1295,7 +1217,6 @@ async function loadAppraisalForTracking(id) {
         document.getElementById('displaySex').textContent = appraisal.sex || '-';
         document.getElementById('displayReceiptNumber').textContent = appraisal.receipt_number || '-';
         
-        // Display file names
         document.getElementById('displayPlanFile').textContent = appraisal.plan_file_url ? 'Uploaded' : 'Not uploaded';
         document.getElementById('displayLeaseFile').textContent = appraisal.lease_file_url ? 'Uploaded' : 'Not uploaded';
         document.getElementById('displayArchCertFile').textContent = appraisal.architecture_cert_url ? 'Uploaded' : 'Not uploaded';
@@ -1336,7 +1257,6 @@ async function loadAppraisalForClient(id) {
         document.getElementById('stepDetails').classList.add('hidden');
         document.getElementById('stepAppraisal').classList.remove('hidden');
 
-        // Display customer details
         document.getElementById('displayOwnerName').textContent = appraisal.owner_name;
         document.getElementById('displayZone').textContent = appraisal.zone || '-';
         document.getElementById('displayLocation').textContent = appraisal.location || '-';
@@ -1353,7 +1273,6 @@ async function loadAppraisalForClient(id) {
         
         document.getElementById('displayAppraisalNumber').textContent = appraisal.appraisal_number;
 
-        // Force read-only render
         currentStaffRole = 'client'; 
         renderAppraisalTableForClient();
 
@@ -1378,17 +1297,14 @@ function renderAppraisalTableForClient() {
         section.items.forEach(function(item) {
             var row = document.createElement('tr');
 
-            // Question ID
             var idCell = document.createElement('td');
             idCell.textContent = item.id;
             row.appendChild(idCell);
 
-            // Question Text
             var qCell = document.createElement('td');
             qCell.textContent = item.text;
             row.appendChild(qCell);
 
-            // Render Read-Only columns
             ['building_inspector', 'planning_tech', 'district_planner'].forEach(function(role) {
                 var cell = document.createElement('td');
                 var key = item.id + '_' + role;
@@ -1425,14 +1341,12 @@ function renderAppraisalTableForClient() {
     console.log('Initializing Plan Appraisal Form...');
     initSupabase();
     
-    // --- CLIENT VIEW HANDLING ---
     if (isClientView) {
         if (!clientAppraisalId) {
             document.body.innerHTML = '<div style="text-align:center; padding:50px;"><h2>Invalid Link</h2><p>No appraisal ID provided.</p></div>';
             return;
         }
 
-        // Hide staff-only elements
         document.querySelector('.staff-info').style.display = 'none';
         document.querySelector('.approval-actions').style.display = 'none';
         document.querySelector('.signature-section').style.display = 'none';
@@ -1441,7 +1355,6 @@ function renderAppraisalTableForClient() {
         await loadAppraisalForClient(clientAppraisalId);
         return;
     }
-    // --- END CLIENT VIEW HANDLING ---
 
     if (!currentStaffUser || !currentStaffName || !currentStaffUserId) {
         console.warn('No user session found. Redirecting to login.');
@@ -1452,9 +1365,7 @@ function renderAppraisalTableForClient() {
         return;
     }
 
-    // Force fetch from database using userId
     var profile = await fetchUserRoleAndName(currentStaffUserId);
-    console.log('Profile fetched on init:', profile);
     currentStaffRole = profile.role || 'building_inspector';
     if (profile.name) {
         currentStaffName = profile.name;
@@ -1462,7 +1373,6 @@ function renderAppraisalTableForClient() {
     }
     sessionStorage.setItem('staffRole', currentStaffRole);
 
-    // Update UI
     var nameEl = document.getElementById('staffName');
     var badge = document.getElementById('staffRoleBadge');
     
@@ -1472,12 +1382,8 @@ function renderAppraisalTableForClient() {
         badge.className = 'role-badge ' + getRoleBadgeClass(currentStaffRole);
     }
 
-    console.log('Role loaded from database:', currentStaffRole);
-    console.log('User ID:', currentStaffUserId);
-    console.log('User:', currentStaffName);
-
     if (!checkForTracking()) {
-        // Normal mode - show details step
+        // Normal mode
     }
 })();
 
