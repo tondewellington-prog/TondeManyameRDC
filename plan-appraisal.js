@@ -1293,7 +1293,7 @@ async function loadAppraisalForClient(id) {
             statusEl.style.background = '#dc3545';
             statusEl.style.color = 'white';
         } else {
-            statusEl.textContent = 'Status: In Progress';
+            statusEl.textContent = 'Status: Pending';
             statusEl.style.background = '#ffc107';
             statusEl.style.color = '#333';
         }
