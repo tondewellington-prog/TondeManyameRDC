@@ -940,6 +940,8 @@ async function submitPlannerApproval() {
         return;
     }
 
+    // Note: We ONLY check if the District Planner answered their column.
+    // The DP can override and bypass the Inspector/Tech if they haven't done it.
     var allAnswered = checkColumnAnswered('district_planner');
     if (!allAnswered) {
         showError('Please answer all questions in the District Planner column.');
@@ -1285,18 +1287,16 @@ async function loadAppraisalForClient(id) {
         renderAppraisalTableForClient();
 
         var statusEl = document.getElementById('appraisalStatusText');
+        
         if (appraisal.status === 'approved') {
             statusEl.textContent = 'Status: Approved';
             statusEl.style.background = '#28a745';
             statusEl.style.color = 'white';
-        } else if (appraisal.status === 'failed') {
+        } else {
+            // If it's not approved, and the email was sent, it MUST be failed/rejected
             statusEl.textContent = 'Status: Failed';
             statusEl.style.background = '#dc3545';
             statusEl.style.color = 'white';
-        } else {
-            statusEl.textContent = 'Status: Pending';
-            statusEl.style.background = '#ffc107';
-            statusEl.style.color = '#333';
         }
 
     } catch (error) {
