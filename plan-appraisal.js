@@ -815,23 +815,24 @@ async function populateConsiderationSchedule(appraisalId, appraisalData) {
 }
 
 // ============================================
-// CHECK FOR ISSUES
+// CHECK FOR ISSUES (ONLY CHECKS DISTRICT PLANNER)
 // ============================================
 function checkForIssues() {
     var hasIssues = false;
     
-    // Loop through all answers to see if any are "No"
+    // Only loop through the District Planner's answers to see if any are "No"
     for (var key in appraisalState.answers) {
-        if (appraisalState.answers[key] === 'no') {
+        // Check if the key belongs to the District Planner
+        if (key.endsWith('_district_planner') && appraisalState.answers[key] === 'no') {
             hasIssues = true;
             break;
         }
     }
     
-    // Loop through all comments to see if any exist
+    // Only loop through the District Planner's comments to see if any exist
     if (!hasIssues) {
         for (var cKey in appraisalState.comments) {
-            if (appraisalState.comments[cKey] && appraisalState.comments[cKey].trim() !== '') {
+            if (cKey.endsWith('_district_planner') && appraisalState.comments[cKey] && appraisalState.comments[cKey].trim() !== '') {
                 hasIssues = true;
                 break;
             }
