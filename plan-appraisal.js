@@ -589,12 +589,18 @@ async function saveAppraisalState() {
                 comments: appraisalState.comments,
                 hod_approved: appraisalState.hod_approved,
                 ceo_approved: appraisalState.ceo_approved,
+                // ADDED THESE THREE COLUMNS TO PREVENT 400 ERROR
+                inspector_signed: appraisalState.inspector_signed,
+                tech_signed: appraisalState.tech_signed,
+                planner_signed: appraisalState.planner_signed,
                 status: appraisalState.status,
                 updated_at: new Date().toISOString()
             })
             .eq('id', appraisalId);
 
-        if (error) console.error('Save error:', error);
+        if (error) {
+            console.error('Save error:', error);
+        }
     } catch (e) {
         console.error('Save error:', e);
     }
@@ -820,16 +826,13 @@ async function populateConsiderationSchedule(appraisalId, appraisalData) {
 function checkForIssues() {
     var hasIssues = false;
     
-    // Only loop through the District Planner's answers to see if any are "No"
     for (var key in appraisalState.answers) {
-        // Check if the key belongs to the District Planner
         if (key.endsWith('_district_planner') && appraisalState.answers[key] === 'no') {
             hasIssues = true;
             break;
         }
     }
     
-    // Only loop through the District Planner's comments to see if any exist
     if (!hasIssues) {
         for (var cKey in appraisalState.comments) {
             if (cKey.endsWith('_district_planner') && appraisalState.comments[cKey] && appraisalState.comments[cKey].trim() !== '') {
@@ -839,7 +842,6 @@ function checkForIssues() {
         }
     }
 
-    // Update the button text dynamically if the user is a District Planner
     if (currentStaffRole === 'district_planner') {
         var btn = document.getElementById('btnPlanner');
         if (btn) {
@@ -940,8 +942,6 @@ async function submitPlannerApproval() {
         return;
     }
 
-    // Note: We ONLY check if the District Planner answered their column.
-    // The DP can override and bypass the Inspector/Tech if they haven't done it.
     var allAnswered = checkColumnAnswered('district_planner');
     if (!allAnswered) {
         showError('Please answer all questions in the District Planner column.');
@@ -978,7 +978,6 @@ async function submitPlannerApproval() {
         if (fetchError) throw fetchError;
 
         if (!hasIssues) {
-            // SUCCESS PATH: Add to schedule
             var scheduleEntry = await populateConsiderationSchedule(appraisalId, appraisalData);
             if (scheduleEntry) {
                 showSuccess('Final approval complete! Added to Consideration Schedule 261.');
@@ -987,7 +986,6 @@ async function submitPlannerApproval() {
             }
             document.getElementById('downloadPdfBtn').style.display = 'inline-block';
         } else {
-            // ISSUES PATH: Do not add to schedule
             showSuccess('Issues found. Results have been emailed to the client.');
             document.getElementById('appraisalStatusText').textContent = 'Status: FAILED';
             document.getElementById('appraisalStatusText').className = 'status-badge status-pending';
@@ -1293,7 +1291,6 @@ async function loadAppraisalForClient(id) {
             statusEl.style.background = '#28a745';
             statusEl.style.color = 'white';
         } else {
-            // If it's not approved, and the email was sent, it MUST be failed/rejected
             statusEl.textContent = 'Status: Failed';
             statusEl.style.background = '#dc3545';
             statusEl.style.color = 'white';
