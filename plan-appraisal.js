@@ -29,6 +29,12 @@ var uploadedFiles = {
 };
 
 // ============================================
+// CLIENT VIEW DETECTION
+// ============================================
+var isClientView = new URLSearchParams(window.location.search).get('client_view') === 'true';
+var clientAppraisalId = new URLSearchParams(window.location.search).get('id');
+
+// ============================================
 // QUESTIONS DATA
 // ============================================
 var questions = [{
@@ -1058,6 +1064,10 @@ async function submitPlannerApproval() {
         }
 
         document.getElementById('downloadPdfBtn').style.display = 'inline-block';
+        
+        // NEW: Trigger the client email
+        sendClientEmail(appraisalData);
+
         sendApprovalEmails('final');
 
     } catch (error) {
@@ -1159,6 +1169,38 @@ function verifyEmergencyPassword() {
 // ============================================
 async function sendApprovalEmails(type) {
     console.log('Email notification sent for:', type);
+}
+
+async function sendClientEmail(appraisalData) {
+    if (!appraisalData.contact || !appraisalData.contact.includes('@')) {
+        console.warn('No valid client email provided.');
+        return;
+    }
+
+    try {
+        var response = await fetch('https://ocojsigqagaehlebubdw.supabase.co/functions/v1/send-client-appraisal', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + SUPABASE_ANON_KEY
+            },
+            body: JSON.stringify({
+                clientEmail: appraisalData.contact,
+                ownerName: appraisalData.owner_name,
+                appraisalNumber: appraisalData.appraisal_number,
+                appraisalId: appraisalData.id
+            })
+        });
+
+        var result = await response.json();
+        if (result.success) {
+            console.log('Client email sent successfully!');
+        } else {
+            console.error('Client email failed:', result.error);
+        }
+    } catch (error) {
+        console.error('Error sending client email:', error);
+    }
 }
 
 // ============================================
@@ -1274,12 +1316,133 @@ async function loadAppraisalForTracking(id) {
 }
 
 // ============================================
+// CLIENT VIEW LOGIC (READ-ONLY)
+// ============================================
+async function loadAppraisalForClient(id) {
+    try {
+        var { data: appraisal, error } = await supabaseClient
+            .from('plan_appraisals')
+            .select('*')
+            .eq('id', id)
+            .single();
+
+        if (error || !appraisal) throw new Error('Appraisal not found');
+
+        appraisalId = appraisal.id;
+        appraisalState.answers = appraisal.answers || {};
+        appraisalState.comments = appraisal.comments || {};
+        appraisalState.status = appraisal.status || 'building_inspector';
+
+        document.getElementById('stepDetails').classList.add('hidden');
+        document.getElementById('stepAppraisal').classList.remove('hidden');
+
+        // Display customer details
+        document.getElementById('displayOwnerName').textContent = appraisal.owner_name;
+        document.getElementById('displayZone').textContent = appraisal.zone || '-';
+        document.getElementById('displayLocation').textContent = appraisal.location || '-';
+        document.getElementById('displayStandNumber').textContent = appraisal.stand_number || '-';
+        document.getElementById('displayContact').textContent = appraisal.contact || '-';
+        document.getElementById('displaySex').textContent = appraisal.sex || '-';
+        document.getElementById('displayReceiptNumber').textContent = appraisal.receipt_number || '-';
+        
+        document.getElementById('displayPlanFile').textContent = appraisal.plan_file_url ? 'Uploaded' : 'Not uploaded';
+        document.getElementById('displayLeaseFile').textContent = appraisal.lease_file_url ? 'Uploaded' : 'Not uploaded';
+        document.getElementById('displayArchCertFile').textContent = appraisal.architecture_cert_url ? 'Uploaded' : 'Not uploaded';
+        document.getElementById('displayReceiptArchFile').textContent = appraisal.receipt_arch_url ? 'Uploaded' : 'Not uploaded';
+        document.getElementById('displayHealthFormFile').textContent = appraisal.health_form_url ? 'Uploaded' : 'Not uploaded';
+        
+        document.getElementById('displayAppraisalNumber').textContent = appraisal.appraisal_number;
+
+        // Force read-only render
+        currentStaffRole = 'client'; 
+        renderAppraisalTableForClient();
+
+        document.getElementById('appraisalStatusText').textContent = 'Status: ' + (appraisal.status === 'approved' ? 'Fully Approved' : appraisal.status);
+
+    } catch (error) {
+        console.error('Error loading client view:', error);
+        document.body.innerHTML = '<div style="text-align:center; padding:50px;"><h2>Error</h2><p>Could not load appraisal details.</p></div>';
+    }
+}
+
+function renderAppraisalTableForClient() {
+    var tbody = document.getElementById('appraisalTableBody');
+    tbody.innerHTML = '';
+
+    questions.forEach(function(section) {
+        var headerRow = document.createElement('tr');
+        headerRow.className = 'section-header';
+        headerRow.innerHTML = `<td colspan="5"><strong>${section.section}. ${section.sectionLabel}</strong></td>`;
+        tbody.appendChild(headerRow);
+
+        section.items.forEach(function(item) {
+            var row = document.createElement('tr');
+
+            // Question ID
+            var idCell = document.createElement('td');
+            idCell.textContent = item.id;
+            row.appendChild(idCell);
+
+            // Question Text
+            var qCell = document.createElement('td');
+            qCell.textContent = item.text;
+            row.appendChild(qCell);
+
+            // Render Read-Only columns
+            ['building_inspector', 'planning_tech', 'district_planner'].forEach(function(role) {
+                var cell = document.createElement('td');
+                var key = item.id + '_' + role;
+                var value = appraisalState.answers[key] || '';
+                var comment = appraisalState.comments[key] || '';
+
+                var html = '<div style="display:flex;flex-direction:column;gap:3px;">';
+                html += `<div style="display:flex;gap:5px;justify-content:center;">
+                            <span style="font-size:11px;padding:3px 12px;border:1px solid #ddd;border-radius:4px;background:${value === 'yes' ? '#28a745' : value === 'no' ? '#dc3545' : '#f8f9fa'};color:${value === 'yes' || value === 'no' ? 'white' : '#666'};">
+                                ${value === 'yes' ? 'Yes' : value === 'no' ? 'No' : '---'}
+                            </span>
+                         </div>`;
+
+                if (comment) {
+                    html += `<div style="margin-top:4px;border-top:1px solid #eee;padding-top:4px;">
+                                <span style="font-size:8pt;color:#999;">Comment:</span>
+                                <div style="font-size:9pt;color:#333;font-weight:bold;">${comment}</div>
+                             </div>`;
+                }
+                html += '</div>';
+                cell.innerHTML = html;
+                row.appendChild(cell);
+            });
+
+            tbody.appendChild(row);
+        });
+    });
+}
+
+// ============================================
 // INITIALIZE
 // ============================================
 (async function init() {
     console.log('Initializing Plan Appraisal Form...');
     initSupabase();
     
+    // --- CLIENT VIEW HANDLING ---
+    if (isClientView) {
+        if (!clientAppraisalId) {
+            document.body.innerHTML = '<div style="text-align:center; padding:50px;"><h2>Invalid Link</h2><p>No appraisal ID provided.</p></div>';
+            return;
+        }
+
+        // Hide staff-only elements
+        document.querySelector('.staff-info').style.display = 'none';
+        document.querySelector('.approval-actions').style.display = 'none';
+        document.querySelector('.signature-section').style.display = 'none';
+        document.querySelector('.back-link').style.display = 'none';
+        
+        await loadAppraisalForClient(clientAppraisalId);
+        return;
+    }
+    // --- END CLIENT VIEW HANDLING ---
+
     if (!currentStaffUser || !currentStaffName || !currentStaffUserId) {
         console.warn('No user session found. Redirecting to login.');
         var infoSection = document.getElementById('staffInfoSection');
