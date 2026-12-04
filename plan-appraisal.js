@@ -566,13 +566,13 @@ function setAnswer(itemId, columnRole, value) {
     }
     
     renderAppraisalTable();
-    saveAppraisalState();
+    // REMOVED saveAppraisalState() FROM HERE
 }
 
 function setComment(itemId, columnRole, value) {
     var key = itemId + '_' + columnRole;
     appraisalState.comments[key] = value;
-    saveAppraisalState();
+    // REMOVED saveAppraisalState() FROM HERE
 }
 
 // ============================================
@@ -589,7 +589,6 @@ async function saveAppraisalState() {
                 comments: appraisalState.comments,
                 hod_approved: appraisalState.hod_approved,
                 ceo_approved: appraisalState.ceo_approved,
-                // ADDED THESE THREE COLUMNS TO PREVENT 400 ERROR
                 inspector_signed: appraisalState.inspector_signed,
                 tech_signed: appraisalState.tech_signed,
                 planner_signed: appraisalState.planner_signed,
@@ -1369,6 +1368,10 @@ function renderAppraisalTableForClient() {
         document.querySelector('.approval-actions').style.display = 'none';
         document.querySelector('.signature-section').style.display = 'none';
         document.querySelector('.back-link').style.display = 'none';
+        
+        // HIDE THE FAILED PLANS BUTTON FOR CLIENT VIEW
+        var failedPlansBtn = document.getElementById('viewFailedPlansBtn');
+        if (failedPlansBtn) failedPlansBtn.style.display = 'none';
         
         await loadAppraisalForClient(clientAppraisalId);
         return;
