@@ -566,7 +566,7 @@
     </style>
 </head>
 <body>
-    <div class="back-link no-print">
+    <div class="back-link no-print" id="backLinkContainer">
         <a href="index.html">Back to Dashboard</a>
     </div>
 
@@ -628,9 +628,9 @@
                         <input type="text" id="receiptNumber" placeholder="e.g., REC-2026-001" required>
                     </div>
                     <div class="form-group">
-                        <label>Contact Number / Email <span style="color:red;">*</span></label>
-                        <input type="text" id="contact" placeholder="e.g., 0712 345 678 or email@example.com" required>
-                        <small>This will be used in the Consideration Schedule 261</small>
+                        <label>Client Email <span style="color:red;">*</span></label>
+                        <input type="email" id="contact" placeholder="e.g., client@example.com" required>
+                        <small>This will be used to send the final appraisal results to the client.</small>
                     </div>
                 </div>
 
@@ -687,7 +687,7 @@
                         <div><strong>Zone:</strong> <span id="displayZone"></span></div>
                         <div><strong>Location:</strong> <span id="displayLocation"></span></div>
                         <div><strong>Stand Number:</strong> <span id="displayStandNumber"></span></div>
-                        <div><strong>Contact:</strong> <span id="displayContact"></span></div>
+                        <div><strong>Email:</strong> <span id="displayContact"></span></div>
                         <div><strong>Sex:</strong> <span id="displaySex"></span></div>
                         <div><strong>Receipt Number:</strong> <span id="displayReceiptNumber"></span></div>
                         <div><strong>Building Plan:</strong> <span id="displayPlanFile"></span></div>
@@ -716,7 +716,7 @@
                 </div>
 
                 <!-- Signature Section -->
-                <div class="signature-section no-print">
+                <div class="signature-section no-print" id="signatureSection">
                     <h3>Signatures</h3>
                     <div class="signature-grid">
                         <div class="signature-box">
@@ -741,7 +741,7 @@
                 </div>
 
                 <!-- Approval Actions -->
-                <div class="approval-actions no-print">
+                <div class="approval-actions no-print" id="approvalActions">
                     <button class="btn-success" onclick="submitInspectorApproval()" id="btnInspector">Submit as Building Inspector</button>
                     <button class="btn-success" onclick="submitTechApproval()" id="btnTech">Submit as Planning Technician</button>
                     <button class="btn-success" onclick="submitPlannerApproval()" id="btnPlanner">Final Approval (District Planner)</button>
