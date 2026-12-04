@@ -15,6 +15,11 @@ var currentStaffUserId = sessionStorage.getItem('staffUserId');
 var currentStaffRole = 'building_inspector';
 
 var appraisalId = null;
+
+// Client View Detection
+var isClientView = new URLSearchParams(window.location.search).get('client_view') === 'true';
+var clientAppraisalId = new URLSearchParams(window.location.search).get('id');
+
 var uploadedFiles = {
     planFileUrl: null,
     planFilePath: null,
@@ -27,12 +32,6 @@ var uploadedFiles = {
     healthFormUrl: null,
     healthFormPath: null
 };
-
-// ============================================
-// CLIENT VIEW DETECTION
-// ============================================
-var isClientView = new URLSearchParams(window.location.search).get('client_view') === 'true';
-var clientAppraisalId = new URLSearchParams(window.location.search).get('id');
 
 // ============================================
 // QUESTIONS DATA
@@ -524,7 +523,7 @@ function addSignatureRows(tbody) {
         <td><strong>APPROVED</strong></td>
         <td>${appraisalState.hod_approved ? 'Yes' : '---'}</td>
         <td>${appraisalState.ceo_approved ? 'Yes' : '---'}</td>
-        <td id="finalApprovedCell">${appraisalState.planner_signed && appraisalState.ceo_approved ? 'APPROVED' : 'Pending'}</td>
+        <td id="finalApprovedCell">${appraisalState.status === 'failed' ? 'FAILED' : (appraisalState.planner_signed && appraisalState.ceo_approved ? 'APPROVED' : 'Pending')}</td>
     `;
     tbody.appendChild(row7);
 }
@@ -844,12 +843,12 @@ function checkForIssues() {
         var btn = document.getElementById('btnPlanner');
         if (btn) {
             if (hasIssues) {
-                btn.textContent = 'Send Results to Client (Issues Found)';
-                btn.style.background = '#ffc107'; // Yellow
-                btn.style.color = '#333';
+                btn.textContent = 'Send Results to Client (Failed)';
+                btn.style.background = '#dc3545'; // Red for failed
+                btn.style.color = 'white';
             } else {
                 btn.textContent = 'Final Approval (District Planner)';
-                btn.style.background = '#28a745'; // Green
+                btn.style.background = '#28a745'; // Green for success
                 btn.style.color = 'white';
             }
         }
@@ -957,14 +956,14 @@ async function submitPlannerApproval() {
             appraisalState.hod_approved = true;
             appraisalState.status = 'approved';
         } else {
-            appraisalState.status = 'returned_to_client';
+            appraisalState.status = 'failed'; // Set to failed
         }
 
         await saveAppraisalState();
         
         updateSignatureStatus('planner');
         document.getElementById('plannerSignedCell').innerHTML = hasIssues ? 'N/A' : 'Signed';
-        document.getElementById('finalApprovedCell').innerHTML = hasIssues ? 'ISSUES FOUND' : 'APPROVED';
+        document.getElementById('finalApprovedCell').innerHTML = hasIssues ? 'FAILED' : 'APPROVED';
         document.getElementById('plannerStatus').innerHTML = hasIssues ? 'Sent to Client' : 'Approved';
 
         var { data: appraisalData, error: fetchError } = await supabaseClient
@@ -987,6 +986,10 @@ async function submitPlannerApproval() {
         } else {
             // ISSUES PATH: Do not add to schedule
             showSuccess('Issues found. Results have been emailed to the client.');
+            document.getElementById('appraisalStatusText').textContent = 'Status: FAILED';
+            document.getElementById('appraisalStatusText').className = 'status-badge status-pending';
+            document.getElementById('appraisalStatusText').style.background = '#dc3545';
+            document.getElementById('appraisalStatusText').style.color = 'white';
         }
 
         // Send the email in BOTH scenarios
@@ -1032,7 +1035,11 @@ function checkColumnAnswered(column) {
 }
 
 function checkAllApproved() {
-    if (appraisalState.inspector_signed && appraisalState.tech_signed && appraisalState.planner_signed) {
+    if (appraisalState.status === 'failed') {
+        document.getElementById('appraisalStatusText').textContent = 'Status: FAILED';
+        document.getElementById('appraisalStatusText').style.background = '#dc3545';
+        document.getElementById('appraisalStatusText').style.color = 'white';
+    } else if (appraisalState.inspector_signed && appraisalState.tech_signed && appraisalState.planner_signed) {
         document.getElementById('downloadPdfBtn').style.display = 'inline-block';
         document.getElementById('appraisalStatusText').textContent = 'Status: Fully Approved';
     } else if (appraisalState.inspector_signed && appraisalState.tech_signed) {
@@ -1276,7 +1283,20 @@ async function loadAppraisalForClient(id) {
         currentStaffRole = 'client'; 
         renderAppraisalTableForClient();
 
-        document.getElementById('appraisalStatusText').textContent = 'Status: ' + (appraisal.status === 'approved' ? 'Fully Approved' : appraisal.status);
+        var statusEl = document.getElementById('appraisalStatusText');
+        if (appraisal.status === 'approved') {
+            statusEl.textContent = 'Status: Approved';
+            statusEl.style.background = '#28a745';
+            statusEl.style.color = 'white';
+        } else if (appraisal.status === 'failed') {
+            statusEl.textContent = 'Status: Failed';
+            statusEl.style.background = '#dc3545';
+            statusEl.style.color = 'white';
+        } else {
+            statusEl.textContent = 'Status: In Progress';
+            statusEl.style.background = '#ffc107';
+            statusEl.style.color = '#333';
+        }
 
     } catch (error) {
         console.error('Error loading client view:', error);
