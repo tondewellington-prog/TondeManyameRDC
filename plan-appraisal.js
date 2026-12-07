@@ -27,10 +27,12 @@ var uploadedFiles = {
     leaseFilePath: null,
     architectureCertUrl: null,
     architectureCertPath: null,
-    receiptArchUrl: null,
-    receiptArchPath: null,
+    planApprovalReceiptUrl: null,
+    planApprovalReceiptPath: null,
     healthFormUrl: null,
-    healthFormPath: null
+    healthFormPath: null,
+    ratesStatementUrl: null,
+    ratesStatementPath: null
 };
 
 // ============================================
@@ -265,13 +267,13 @@ async function startAppraisal() {
     var standNumber = document.getElementById('standNumber').value.trim();
     var contact = document.getElementById('contact').value.trim();
     var sex = document.getElementById('sex').value.trim();
-    var receiptNumber = document.getElementById('receiptNumber').value.trim();
     
     var planFileInput = document.getElementById('planFileInput');
     var leaseFileInput = document.getElementById('leaseFileInput');
     var architectureCertInput = document.getElementById('architectureCertInput');
-    var receiptArchInput = document.getElementById('receiptArchInput');
+    var planApprovalReceiptInput = document.getElementById('planApprovalReceiptInput');
     var healthFormInput = document.getElementById('healthFormInput');
+    var ratesStatementInput = document.getElementById('ratesStatementInput');
 
     if (!ownerName || !zone || !location || !standNumber) {
         showError('Please fill in all customer details.');
@@ -288,18 +290,14 @@ async function startAppraisal() {
         return;
     }
 
-    if (!receiptNumber) {
-        showError('Please enter the receipt number.');
-        return;
-    }
-
     if (!planFileInput.files || planFileInput.files.length === 0) { showError('Please upload the building plan (PDF).'); return; }
     if (!leaseFileInput.files || leaseFileInput.files.length === 0) { showError('Please upload the lease agreement (PDF).'); return; }
     if (!architectureCertInput.files || architectureCertInput.files.length === 0) { showError('Please upload the architecture certificate (PDF).'); return; }
-    if (!receiptArchInput.files || receiptArchInput.files.length === 0) { showError('Please upload the receipt architecture (PDF).'); return; }
+    if (!planApprovalReceiptInput.files || planApprovalReceiptInput.files.length === 0) { showError('Please upload the plan approval receipt (PDF).'); return; }
     if (!healthFormInput.files || healthFormInput.files.length === 0) { showError('Please upload the health form (PDF).'); return; }
+    if (!ratesStatementInput.files || ratesStatementInput.files.length === 0) { showError('Please upload the rates statement (PDF).'); return; }
 
-    var files = [planFileInput.files[0], leaseFileInput.files[0], architectureCertInput.files[0], receiptArchInput.files[0], healthFormInput.files[0]];
+    var files = [planFileInput.files[0], leaseFileInput.files[0], architectureCertInput.files[0], planApprovalReceiptInput.files[0], healthFormInput.files[0], ratesStatementInput.files[0]];
 
     for (var i = 0; i < files.length; i++) {
         if (files[i].type !== 'application/pdf') {
@@ -320,8 +318,9 @@ async function startAppraisal() {
         var planFile = planFileInput.files[0];
         var leaseFile = leaseFileInput.files[0];
         var archCertFile = architectureCertInput.files[0];
-        var receiptArchFile = receiptArchInput.files[0];
+        var planApprovalReceiptFile = planApprovalReceiptInput.files[0];
         var healthFormFile = healthFormInput.files[0];
+        var ratesStatementFile = ratesStatementInput.files[0];
 
         var planPath = 'plan_appraisals/' + appraisalNumber + '_plan_' + planFile.name;
         var { data: planUpload, error: planError } = await supabaseClient.storage.from('plan-uploads').upload(planPath, planFile, { cacheControl: '3600', upsert: false });
@@ -338,15 +337,20 @@ async function startAppraisal() {
         if (archCertError) throw archCertError;
         var { data: archCertUrlData } = supabaseClient.storage.from('plan-uploads').getPublicUrl(archCertPath);
 
-        var receiptArchPath = 'plan_appraisals/' + appraisalNumber + '_receiptarch_' + receiptArchFile.name;
-        var { data: receiptArchUpload, error: receiptArchError } = await supabaseClient.storage.from('plan-uploads').upload(receiptArchPath, receiptArchFile, { cacheControl: '3600', upsert: false });
-        if (receiptArchError) throw receiptArchError;
-        var { data: receiptArchUrlData } = supabaseClient.storage.from('plan-uploads').getPublicUrl(receiptArchPath);
+        var planApprovalReceiptPath = 'plan_appraisals/' + appraisalNumber + '_planapprovalreceipt_' + planApprovalReceiptFile.name;
+        var { data: planApprovalReceiptUpload, error: planApprovalReceiptError } = await supabaseClient.storage.from('plan-uploads').upload(planApprovalReceiptPath, planApprovalReceiptFile, { cacheControl: '3600', upsert: false });
+        if (planApprovalReceiptError) throw planApprovalReceiptError;
+        var { data: planApprovalReceiptUrlData } = supabaseClient.storage.from('plan-uploads').getPublicUrl(planApprovalReceiptPath);
 
         var healthFormPath = 'plan_appraisals/' + appraisalNumber + '_health_' + healthFormFile.name;
         var { data: healthFormUpload, error: healthFormError } = await supabaseClient.storage.from('plan-uploads').upload(healthFormPath, healthFormFile, { cacheControl: '3600', upsert: false });
         if (healthFormError) throw healthFormError;
         var { data: healthFormUrlData } = supabaseClient.storage.from('plan-uploads').getPublicUrl(healthFormPath);
+
+        var ratesStatementPath = 'plan_appraisals/' + appraisalNumber + '_ratesstatement_' + ratesStatementFile.name;
+        var { data: ratesStatementUpload, error: ratesStatementError } = await supabaseClient.storage.from('plan-uploads').upload(ratesStatementPath, ratesStatementFile, { cacheControl: '3600', upsert: false });
+        if (ratesStatementError) throw ratesStatementError;
+        var { data: ratesStatementUrlData } = supabaseClient.storage.from('plan-uploads').getPublicUrl(ratesStatementPath);
 
         var { data: appraisalData, error: insertError } = await supabaseClient
             .from('plan_appraisals')
@@ -358,17 +362,18 @@ async function startAppraisal() {
                 stand_number: standNumber,
                 contact: contact,
                 sex: sex,
-                receipt_number: receiptNumber,
                 plan_file_url: planUrlData.publicUrl,
                 plan_file_path: planPath,
                 lease_file_url: leaseUrlData.publicUrl,
                 lease_file_path: leasePath,
                 architecture_cert_url: archCertUrlData.publicUrl,
                 architecture_cert_path: archCertPath,
-                receipt_arch_url: receiptArchUrlData.publicUrl,
-                receipt_arch_path: receiptArchPath,
+                plan_approval_receipt_url: planApprovalReceiptUrlData.publicUrl,
+                plan_approval_receipt_path: planApprovalReceiptPath,
                 health_form_url: healthFormUrlData.publicUrl,
                 health_form_path: healthFormPath,
+                rates_statement_url: ratesStatementUrlData.publicUrl,
+                rates_statement_path: ratesStatementPath,
                 status: 'building_inspector',
                 answers: {},
                 comments: {},
@@ -391,13 +396,13 @@ async function startAppraisal() {
         document.getElementById('displayStandNumber').textContent = standNumber;
         document.getElementById('displayContact').textContent = contact;
         document.getElementById('displaySex').textContent = sex;
-        document.getElementById('displayReceiptNumber').textContent = receiptNumber;
         
         document.getElementById('displayPlanFile').textContent = planFile.name;
         document.getElementById('displayLeaseFile').textContent = leaseFile.name;
         document.getElementById('displayArchCertFile').textContent = archCertFile.name;
-        document.getElementById('displayReceiptArchFile').textContent = receiptArchFile.name;
+        document.getElementById('displayPlanApprovalReceiptFile').textContent = planApprovalReceiptFile.name;
         document.getElementById('displayHealthFormFile').textContent = healthFormFile.name;
+        document.getElementById('displayRatesStatementFile').textContent = ratesStatementFile.name;
         document.getElementById('displayAppraisalNumber').textContent = appraisalNumber;
 
         renderAppraisalTable();
@@ -459,7 +464,6 @@ function renderAppraisalTable() {
     addSignatureRows(tbody);
     bindYesNoEvents();
     
-    // CHECK FOR ISSUES TO UPDATE BUTTON TEXT
     checkForIssues();
 }
 
@@ -1222,13 +1226,13 @@ async function loadAppraisalForTracking(id) {
         document.getElementById('displayStandNumber').textContent = appraisal.stand_number || '-';
         document.getElementById('displayContact').textContent = appraisal.contact || '-';
         document.getElementById('displaySex').textContent = appraisal.sex || '-';
-        document.getElementById('displayReceiptNumber').textContent = appraisal.receipt_number || '-';
         
         document.getElementById('displayPlanFile').textContent = appraisal.plan_file_url ? 'Uploaded' : 'Not uploaded';
         document.getElementById('displayLeaseFile').textContent = appraisal.lease_file_url ? 'Uploaded' : 'Not uploaded';
         document.getElementById('displayArchCertFile').textContent = appraisal.architecture_cert_url ? 'Uploaded' : 'Not uploaded';
-        document.getElementById('displayReceiptArchFile').textContent = appraisal.receipt_arch_url ? 'Uploaded' : 'Not uploaded';
+        document.getElementById('displayPlanApprovalReceiptFile').textContent = appraisal.plan_approval_receipt_url ? 'Uploaded' : 'Not uploaded';
         document.getElementById('displayHealthFormFile').textContent = appraisal.health_form_url ? 'Uploaded' : 'Not uploaded';
+        document.getElementById('displayRatesStatementFile').textContent = appraisal.rates_statement_url ? 'Uploaded' : 'Not uploaded';
         
         document.getElementById('displayAppraisalNumber').textContent = appraisal.appraisal_number;
 
@@ -1270,13 +1274,13 @@ async function loadAppraisalForClient(id) {
         document.getElementById('displayStandNumber').textContent = appraisal.stand_number || '-';
         document.getElementById('displayContact').textContent = appraisal.contact || '-';
         document.getElementById('displaySex').textContent = appraisal.sex || '-';
-        document.getElementById('displayReceiptNumber').textContent = appraisal.receipt_number || '-';
         
         document.getElementById('displayPlanFile').textContent = appraisal.plan_file_url ? 'Uploaded' : 'Not uploaded';
         document.getElementById('displayLeaseFile').textContent = appraisal.lease_file_url ? 'Uploaded' : 'Not uploaded';
         document.getElementById('displayArchCertFile').textContent = appraisal.architecture_cert_url ? 'Uploaded' : 'Not uploaded';
-        document.getElementById('displayReceiptArchFile').textContent = appraisal.receipt_arch_url ? 'Uploaded' : 'Not uploaded';
+        document.getElementById('displayPlanApprovalReceiptFile').textContent = appraisal.plan_approval_receipt_url ? 'Uploaded' : 'Not uploaded';
         document.getElementById('displayHealthFormFile').textContent = appraisal.health_form_url ? 'Uploaded' : 'Not uploaded';
+        document.getElementById('displayRatesStatementFile').textContent = appraisal.rates_statement_url ? 'Uploaded' : 'Not uploaded';
         
         document.getElementById('displayAppraisalNumber').textContent = appraisal.appraisal_number;
 
