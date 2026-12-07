@@ -614,7 +614,7 @@
                         <input type="text" id="standNumber" placeholder="e.g., Stand 1234" required>
                     </div>
                 </div>
-                <div class="form-row three-col">
+                <div class="form-row">
                     <div class="form-group">
                         <label>Sex <span style="color:red;">*</span></label>
                         <select id="sex" required>
@@ -623,10 +623,6 @@
                             <option value="F">Female</option>
                             <option value="Other">Other</option>
                         </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Receipt Number <span style="color:red;">*</span></label>
-                        <input type="text" id="receiptNumber" placeholder="e.g., REC-2026-001" required>
                     </div>
                     <div class="form-group">
                         <label>Client Email <span style="color:red;">*</span></label>
@@ -656,9 +652,9 @@
                         <small id="architectureCertDisplay" class="file-name">No file selected</small>
                     </div>
                     <div class="form-group file-upload-group">
-                        <label>Receipt Architecture (PDF) <span style="color:red;">*</span></label>
-                        <input type="file" id="receiptArchInput" accept=".pdf" onchange="handleFileSelect(event, 'receiptArchDisplay')" required>
-                        <small id="receiptArchDisplay" class="file-name">No file selected</small>
+                        <label>Plan Approval Receipt (PDF) <span style="color:red;">*</span></label>
+                        <input type="file" id="planApprovalReceiptInput" accept=".pdf" onchange="handleFileSelect(event, 'planApprovalReceiptDisplay')" required>
+                        <small id="planApprovalReceiptDisplay" class="file-name">No file selected</small>
                     </div>
                 </div>
                 <div class="form-row">
@@ -668,10 +664,9 @@
                         <small id="healthFormDisplay" class="file-name">No file selected</small>
                     </div>
                     <div class="form-group file-upload-group">
-                        <label>&nbsp;</label>
-                        <div style="padding-top: 8px; color: #666; font-size: 13px;">
-                            <em>All documents must be in PDF format</em>
-                        </div>
+                        <label>Rates Statement (PDF) <span style="color:red;">*</span></label>
+                        <input type="file" id="ratesStatementInput" accept=".pdf" onchange="handleFileSelect(event, 'ratesStatementDisplay')" required>
+                        <small id="ratesStatementDisplay" class="file-name">No file selected</small>
                     </div>
                 </div>
 
@@ -690,12 +685,12 @@
                         <div><strong>Stand Number:</strong> <span id="displayStandNumber"></span></div>
                         <div><strong>Contact:</strong> <span id="displayContact"></span></div>
                         <div><strong>Sex:</strong> <span id="displaySex"></span></div>
-                        <div><strong>Receipt Number:</strong> <span id="displayReceiptNumber"></span></div>
                         <div><strong>Building Plan:</strong> <span id="displayPlanFile"></span></div>
                         <div><strong>Lease Agreement:</strong> <span id="displayLeaseFile"></span></div>
                         <div><strong>Architecture Certificate:</strong> <span id="displayArchCertFile"></span></div>
-                        <div><strong>Receipt Architecture:</strong> <span id="displayReceiptArchFile"></span></div>
+                        <div><strong>Plan Approval Receipt:</strong> <span id="displayPlanApprovalReceiptFile"></span></div>
                         <div><strong>Health Form:</strong> <span id="displayHealthFormFile"></span></div>
+                        <div><strong>Rates Statement:</strong> <span id="displayRatesStatementFile"></span></div>
                     </div>
                 </div>
 
